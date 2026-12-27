@@ -20,7 +20,7 @@ The tool checks filenames and interpreter bitness, not binary compatibility.
 The first directory containing `reaper.ini` wins. Verify it using REAPER's
 **Options > Show REAPER resource path**. Use an explicit resource path for
 portable installs or multiple profiles. If Python is statically linked, supply
-a compatible shared build. The old `--dll` spelling remains an alias.
+a compatible shared build.
 
 Windows has been tested locally. The macOS and Linux setup branches have
 fixture coverage. Live REAPER validation on both systems is still pending.

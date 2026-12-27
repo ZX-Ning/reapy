@@ -114,8 +114,7 @@ class SetupTests(unittest.TestCase):
                 (config / "reaper.ini").write_bytes(self.ini)
                 lib = config / filename
                 lib.touch()
-                option = "--dll" if platform == "win32" else "--library"
-                args = ["setup.py", "--resource", str(config), option, str(lib)]
+                args = ["setup.py", "--resource", str(config), "--library", str(lib)]
                 with patch.object(sys, "argv", args):
                     setup.main()
                     self.assertEqual(setup.snapshot(config), self.before)

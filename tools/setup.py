@@ -202,7 +202,7 @@ def restore(root, backup):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resource", type=Path, help="REAPER resource directory")
-    parser.add_argument("--library", "--dll", type=Path, help="Path to the Python shared library")
+    parser.add_argument("--library", type=Path, help="Path to the Python shared library")
     parser.add_argument("--restore", type=Path, help="Preview restoring an unchanged backup")
     parser.add_argument("--apply", action="store_true", help="Write the previewed changes")
     args = parser.parse_args()
