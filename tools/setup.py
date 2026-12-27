@@ -1,16 +1,102 @@
-"""Preview or install the local reapy Action for 64-bit Windows REAPER."""
+"""Preview or install the local reapy Action for 64-bit REAPER on Windows, macOS and Linux."""
 import argparse
 from datetime import datetime
 import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import sys
 from tempfile import NamedTemporaryFile
 
 SCRIPT = Path(__file__).resolve().parents[1] / "reapy/reascripts/activate_reapy_server.py"
 FILES = ("reaper.ini", "reaper-kb.ini")
 ACTION = b"RS" + hashlib.sha1(b"ZX-Ning/reapy:local-server").hexdigest().encode()
+
+
+def resource_candidates(platform, home, env):
+    if platform == "win32":
+        if env.get("APPDATA"):
+            yield Path(env["APPDATA"]) / "REAPER"
+        else:
+            yield home / "AppData/Roaming/REAPER"
+    elif platform == "darwin":
+        yield home / "Library/Application Support/REAPER"
+    elif platform == "linux":
+        xdg = Path(env.get("XDG_CONFIG_HOME", ""))
+        if xdg.is_absolute():
+            yield xdg / "REAPER"
+        yield home / ".config/REAPER"
+        yield home / ".reaper"
+    else:
+        raise ValueError(f"Unsupported platform: {platform}")
+
+
+def find_resource():
+    for candidate in resource_candidates(sys.platform, Path.home(), os.environ):
+        if (candidate / "reaper.ini").is_file():
+            return candidate
+    raise ValueError("Cannot locate reaper.ini. Pass --resource PATH.")
+
+
+def compatible_name(path, platform):
+    name = path.name.lower()
+    if platform == "win32":
+        return name.endswith(".dll")
+    if platform == "darwin":
+        return name.endswith(".dylib") or (name == "python" and
+                                           "Python.framework" in path.parts)
+    return platform == "linux" and (name.endswith(".so") or ".so." in name)
+
+
+def find_library():
+    if sys.platform == "win32":
+        yield Path(sys.base_prefix) / f"python3{sys.version_info.minor}.dll"
+    # Load the standalone upstream helper without importing reapy. Importing
+    # the package would attempt an RPC connection during configuration.
+    helper = SCRIPT.parents[1] / "config/shared_library.py"
+    candidates = runpy.run_path(str(helper))["get_candidate_paths"]
+    try:
+        for value in candidates():
+            if value and os.path.isabs(value):
+                yield Path(value)
+    except (OSError, AttributeError):
+        # Some Unix systems do not provide dladdr through libdl.
+        pass
+    lib = Path(sys.base_prefix) / "lib"
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    if sys.platform == "darwin":
+        yield lib / f"libpython{version}.dylib"
+        yield Path(sys.base_prefix) / "Python"
+    elif sys.platform == "linux":
+        yield lib / f"libpython{version}.so.1.0"
+        yield lib / f"libpython{version}.so"
+
+
+def select_library(candidates, platform):
+    for path in candidates:
+        if path.is_file() and compatible_name(path, platform):
+            return path.absolute()
+    raise ValueError("No compatible shared library found. Pass --library PATH.")
+
+
+def running(names):
+    return any((name or "").casefold() in {"reaper", "reaper.exe"} for name in names)
+
+
+def config_path(path):
+    if any(c in str(path) for c in '\r\n"'):
+        raise ValueError("Configuration paths cannot contain quotes or line breaks")
+    return str(path).encode("utf-8")
+
+
+def plan(before, library, script):
+    if not before["reaper.ini"] or not script.is_file():
+        raise ValueError("Missing existing reaper.ini or server script")
+    values = {b"reascript": b"1", b"pythonlibpath64": config_path(library.parent),
+              b"pythonlibdll64": config_path(library.name)}
+    return {"reaper.ini": ini_patch(before["reaper.ini"], values),
+            "reaper-kb.ini": register(before["reaper-kb.ini"] or b"", script)}
 
 
 def ini_patch(data, settings):
@@ -39,8 +125,10 @@ def ini_patch(data, settings):
 
 
 def register(data, script):
-    path = str(script).encode("utf-8")
+    path = config_path(script)
     nl = b"\r\n" if b"\r\n" in data else b"\n"
+    if not data:
+        nl = os.linesep.encode("ascii")
     for line in data.splitlines():
         if line.startswith(b"SCR 4 0 ") and line.endswith((b'"' + path + b'"', b" " + path)):
             return data
@@ -68,6 +156,8 @@ def write(path, data):
         tmp = Path(f.name)
         f.write(data)
     try:
+        if path.exists() and os.name == "posix":
+            tmp.chmod(path.stat().st_mode & 0o777)
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -112,31 +202,31 @@ def restore(root, backup):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--resource", type=Path, help="REAPER resource directory")
-    parser.add_argument("--dll", type=Path, help="64-bit Python DLL (default: current Python)")
+    parser.add_argument("--library", "--dll", type=Path, help="Path to the Python shared library")
     parser.add_argument("--restore", type=Path, help="Preview restoring an unchanged backup")
     parser.add_argument("--apply", action="store_true", help="Write the previewed changes")
     args = parser.parse_args()
-    if sys.platform != "win32" or sys.maxsize <= 2**32:
-        parser.error("This setup tool targets 64-bit Windows only")
-    root = (args.resource or Path(os.environ["APPDATA"]) / "REAPER").resolve()
-    before = snapshot(root)
-    if args.restore:
-        after = restore(root, args.restore)
-    else:
-        dll = (args.dll or Path(sys.base_prefix) / f"python3{sys.version_info.minor}.dll").resolve()
-        if not dll.is_file() or not SCRIPT.is_file() or not before["reaper.ini"]:
-            parser.error("Missing Python DLL, server script or existing reaper.ini")
-        print("Resource:", root, "\nDLL:", dll, "\nAction:", SCRIPT)
-        values = {b"reascript": b"1", b"pythonlibpath64": str(dll.parent).encode(),
-                  b"pythonlibdll64": dll.name.encode()}
-        after = {"reaper.ini": ini_patch(before["reaper.ini"], values),
-                 "reaper-kb.ini": register(before["reaper-kb.ini"] or b"", SCRIPT)}
+    if sys.platform not in ("win32", "darwin", "linux") or sys.maxsize <= 2**32:
+        parser.error("Requires 64-bit Python on Windows, macOS or Linux")
+    try:
+        root = (args.resource.expanduser() if args.resource else find_resource()).resolve()
+        if any((root / name).is_symlink() for name in FILES):
+            raise ValueError("Refusing to replace a symlinked configuration file")
+        before = snapshot(root)
+        if args.restore:
+            after = restore(root, args.restore.expanduser())
+        else:
+            candidates = [args.library.expanduser()] if args.library else find_library()
+            library = select_library(candidates, sys.platform)
+            print("Resource:", root, "\nLibrary:", library, "\nAction:", SCRIPT)
+            after = plan(before, library, SCRIPT)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
     changes = [name for name in FILES if before[name] != after[name]]
     print("Changed files:", ", ".join(changes) or "none")
     if args.apply and changes:
         import psutil
-        if any((p.info["name"] or "").lower() == "reaper.exe"
-               for p in psutil.process_iter(["name"])):
+        if running(p.info["name"] for p in psutil.process_iter(["name"])):
             parser.error("Close REAPER before applying changes")
         apply(root, before, after)
     elif not args.apply:

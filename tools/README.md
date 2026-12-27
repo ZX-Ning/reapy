@@ -5,11 +5,29 @@ The root `setup.py` still handles packaging. For development, install the tool
 dependencies with `python -m pip install -r tools/requirements-docs.txt`.
 The parent project can supply these dependencies through uv.
 
-## Windows x64 local setup
+## Local setup on Windows, macOS and Linux
 
-1. Preview with `python tools/setup.py`. Check the resource directory, Python DLL
+Use 64-bit REAPER and a 64-bit Python shared library matching the running
+REAPER architecture. On Apple Silicon, match native arm64 or Rosetta x86_64.
+The tool checks filenames and interpreter bitness, not binary compatibility.
+
+| Platform | Resource directories in search order | Python library examples |
+| --- | --- | --- |
+| Windows | `%APPDATA%/REAPER` | `python313.dll` |
+| macOS | `~/Library/Application Support/REAPER` | `libpython3.13.dylib`, `Python.framework/Versions/3.13/Python` |
+| Linux | `$XDG_CONFIG_HOME/REAPER`, `~/.config/REAPER`, `~/.reaper` | `libpython3.13.so`, `libpython3.13.so.1.0` |
+
+The first directory containing `reaper.ini` wins. Verify it using REAPER's
+**Options > Show REAPER resource path**. Use an explicit resource path for
+portable installs or multiple profiles. If Python is statically linked, supply
+a compatible shared build. The old `--dll` spelling remains an alias.
+
+Windows has been tested locally. The macOS and Linux setup branches have
+fixture coverage. Live REAPER validation on both systems is still pending.
+
+1. Preview with `python tools/setup.py`. Check the resource directory, Python library
    and Action script path. Use `--resource PATH` for portable installs and
-   `--dll PATH` to select a different compatible Python DLL. Keep this checkout
+   `--library PATH` to select a compatible shared library. Keep this checkout
    in place. The Action points to its absolute path.
 2. Close REAPER. Repeat the same command with `--apply` to back up the original
    files and update only the Python entries in `reaper.ini` and the server Action
