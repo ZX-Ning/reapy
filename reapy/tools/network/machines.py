@@ -1,4 +1,5 @@
 import importlib
+import os
 import sys
 import warnings
 
@@ -130,6 +131,15 @@ def register_machine(host):
     if reapy.is_inside_reaper() and host == "localhost":
         msg = "A REAPER instance can not connect to istelf."
         raise errors.InsideREAPERError(msg)
+    # Explicit local mode never contacts the web control interface.
+    if os.getenv("REAPY_LOCAL_ONLY") == "1":
+        if host not in ("localhost", "127.0.0.1"):
+            raise ValueError("REAPY_LOCAL_ONLY requires a loopback host")
+        try:
+            CLIENTS[host] = client.Client(reapy.config.REAPY_SERVER_PORT, "127.0.0.1")
+        except OSError as exc:
+            raise errors.DisabledDistAPIError() from exc
+        return
     interface_port = reapy.config.WEB_INTERFACE_PORT
     interface = web_interface.WebInterface(interface_port, host)
     CLIENTS[host] = client.Client(interface.get_reapy_server_port(), host)

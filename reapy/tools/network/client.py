@@ -12,7 +12,7 @@ class Client(Socket):
 
     def _connect(self, port, host):
         super().connect((host, port))
-        self.address = self.recv(timeout=None).decode("ascii")
+        self.address = self.recv(timeout=5).decode("ascii")
 
     def _get_result(self):
         s = self.recv(timeout=None).decode()

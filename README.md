@@ -1,5 +1,7 @@
 # reapy
 
+**ZX-Ning fork** · [Windows local setup and Markdown documentation](tools/README.md). The RPC server in this fork binds only to IPv4 loopback. Use the local setup tool instead of the upstream configuration command below for this workflow.
+
 `reapy` is a nice pythonic wrapper around the quite unpythonic [ReaScript Python API](https://www.reaper.fm/sdk/reascript/reascripthelp.html#p "ReaScript Python API documentation") for [REAPER](https://www.reaper.fm/ "REAPER").
 
 ## Contents
