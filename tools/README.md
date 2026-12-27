@@ -35,12 +35,9 @@ fixture coverage. Live REAPER validation on both systems is still pending.
    Python's ConfigParser cannot parse. No Web Interface is added.
 3. Start REAPER and run the **reapy local server** Action once per session.
    Search for `activate_reapy_server.py` if the Action list displays the filename.
-4. In the external process, set local mode before importing reapy. From this
-   repository root, run the following in Python.
+4. From the repository root or an environment with this fork installed, run:
 
 ```python
-import os
-os.environ["REAPY_LOCAL_ONLY"] = "1"
 import reapy
 
 if not reapy.dist_api_is_enabled():
@@ -49,8 +46,9 @@ project = reapy.Project()
 print(project.name, project.n_tracks)
 ```
 
-The server listens on 127.0.0.1:2306. The local client skips HTTP discovery
-and rejects other hosts. Existing REAPER Web Interfaces are left alone.
+The server listens on 127.0.0.1:2306. By default the client skips HTTP discovery
+and rejects other hosts. Only an explicit `REAPY_LOCAL_ONLY=0` enables upstream HTTP discovery.
+Existing REAPER Web Interfaces are left alone.
 RPC clients can execute code in REAPER without authentication. Only run the
 server on a trusted machine with trusted local processes. Stop the running
 Action or exit REAPER when finished. In this fork, remote LAN clients cannot

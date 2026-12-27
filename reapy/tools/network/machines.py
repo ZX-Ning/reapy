@@ -97,7 +97,11 @@ class connect:
         except errors.DisabledDistAPIError as e:
             if host and host != 'localhost':
                 raise e
-            warnings.warn(errors.DisabledDistAPIWarning())
+            if os.getenv("REAPY_LOCAL_ONLY", "1") != "0":
+                warnings.warn("Cannot reach 127.0.0.1:2306. Start the reapy local "
+                              "server Action in REAPER.", RuntimeWarning)
+            else:
+                warnings.warn(errors.DisabledDistAPIWarning())
 
     def __enter__(self):
         pass
@@ -131,8 +135,8 @@ def register_machine(host):
     if reapy.is_inside_reaper() and host == "localhost":
         msg = "A REAPER instance can not connect to istelf."
         raise errors.InsideREAPERError(msg)
-    # Explicit local mode never contacts the web control interface.
-    if os.getenv("REAPY_LOCAL_ONLY") == "1":
+    # Default local mode never contacts the web control interface.
+    if os.getenv("REAPY_LOCAL_ONLY", "1") != "0":
         if host not in ("localhost", "127.0.0.1"):
             raise ValueError("REAPY_LOCAL_ONLY requires a loopback host")
         try:

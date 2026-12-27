@@ -166,8 +166,9 @@ class SetupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             setup.ini_patch(self.ini + b"\n[reaper]\n", self.settings)
 
-    @patch.dict(os.environ, REAPY_LOCAL_ONLY="1")
+    @patch.dict(os.environ)
     def test_loopback_handshake(self):
+        os.environ.pop("REAPY_LOCAL_ONLY", None)
         server = Server(0)
         self.addCleanup(server.close)
         host, port = server._socket.getsockname()
