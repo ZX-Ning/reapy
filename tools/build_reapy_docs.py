@@ -65,6 +65,11 @@ def build_html(work: Path) -> str:
     for name in MODULES:
         rst += (f"\n{name}\n{'-' * len(name)}\n\n.. automodule:: {name}\n"
                 "    :members:\n    :undoc-members:\n    :show-inheritance:\n")
+        if name == "reapy.core":
+            rst += "    :exclude-members: Marker, Region\n"
+            for cls in ("Marker", "Region"):
+                rst += (f"\n.. autoclass:: {name}.{cls}\n"
+                        "    :members:\n    :inherited-members: ReapyObject\n")
     (src / "index.rst").write_text(rst, encoding="utf-8")
     # Load upstream autodoc/Napoleon settings without changing the checkout.
     conf = REPO / "docs/source/conf.py"

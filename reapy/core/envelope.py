@@ -191,7 +191,9 @@ class EnvelopeList(ReapyObject):
     Container class for the list of envelopes on a Take or Track.
 
     Envelopes can be accessed from the EnvelopeList either by index,
-    name or chunk_name (e.g. "<VOLENV").
+    name or Track chunk name (e.g. "<VOLENV"). Negative indices count
+    from the end. Invalid indices raise IndexError and missing names
+    raise KeyError.
 
     Examples
     --------
@@ -223,11 +225,25 @@ class EnvelopeList(ReapyObject):
                 attr += "ByChunkName"
             else:
                 attr += "ByName"
+        elif isinstance(key, int):
+            count = len(self)
+            if key < 0:
+                key += count
+            if not 0 <= key < count:
+                raise IndexError(key)
+        else:
+            raise TypeError("Expected an envelope index or name")
         callback = getattr(RPR, attr)
         envelope = Envelope(self.parent, callback(self.parent.id, key))
         if not envelope._is_defined:
+            if isinstance(key, int):
+                raise IndexError(key)
             raise KeyError("No envelope for key {}".format(repr(key)))
         return envelope
+
+    def __iter__(self):
+        for i in range(len(self)):
+            yield self[i]
 
     def __len__(self):
         return self.parent.n_envelopes

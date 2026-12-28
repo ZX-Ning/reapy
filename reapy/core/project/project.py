@@ -8,6 +8,7 @@ import reapy
 from reapy import reascript_api as RPR
 from reapy.core import ReapyObject
 from reapy.errors import RedoError, UndoError
+from ._entry import add_entry, entries
 
 
 class Project(ReapyObject):
@@ -86,9 +87,10 @@ class Project(ReapyObject):
                 return track
         raise KeyError(name)
 
+    @reapy.inside_reaper()
     def add_marker(self, position, name="", color=0):
         """
-        Create new marker and return its index.
+        Create a marker and return the GUID-bound object.
 
         Parameters
         ----------
@@ -104,24 +106,13 @@ class Project(ReapyObject):
         -------
         marker : reapy.Marker
             New marker.
-
-        Notes
-        -----
-        If a marker with the same position and name already exists, no
-        new marker will be created, and the existing marker index will
-        be returned.
         """
-        if isinstance(color, tuple):
-            color = reapy.rgb_to_native(color) | 0x1000000
-        marker_id = RPR.AddProjectMarker2(
-            self.id, False, position, 0, name, -1, color
-        )
-        marker = reapy.Marker(self, marker_id)
-        return marker
+        return add_entry(self, reapy.Marker, position, 0, name, color)
 
+    @reapy.inside_reaper()
     def add_region(self, start, end, name="", color=0):
         """
-        Create new region and return its index.
+        Create a region and return the GUID-bound object.
 
         Parameters
         ----------
@@ -140,13 +131,7 @@ class Project(ReapyObject):
         region : reapy.Region
             New region.
         """
-        if isinstance(color, tuple):
-            color = reapy.rgb_to_native(color) | 0x1000000
-        region_id = RPR.AddProjectMarker2(
-            self.id, True, start, end, name, -1, color
-        )
-        region = reapy.Region(self, region_id)
-        return region
+        return add_entry(self, reapy.Region, start, end, name, color)
 
     @reapy.inside_reaper()
     def add_track(self, index=0, name=""):
@@ -305,10 +290,34 @@ class Project(ReapyObject):
         return can_undo
 
     def close(self):
-        """Close project and its correspondig tab."""
-        self._filename = os.path.join(self.path, self.name)
-        with self.make_current_project():
-            reapy.perform_action(40860)
+        """Close this tab. Only clean, saved projects can be reopened.
+
+        A save prompt may change the filename before the tab disappears.
+        Call save() explicitly before closing to retain a known path.
+        """
+        with reapy.inside_reaper():
+            filename = self.file_path
+            dirty = self.is_dirty
+            with self.make_current_project():
+                if not self.is_current_project:
+                    raise RuntimeError("Could not activate project")
+                reapy.perform_action(40860)
+            # Closing the last tab can recycle its pointer for a blank tab.
+            if not self.has_valid_id or (filename and self.file_path is None):
+                self._filename = None if dirty else filename
+
+    @reapy.inside_reaper()
+    @property
+    def file_path(self):
+        """Full project filename, or None for an unsaved tab."""
+        i = 0
+        while True:
+            pid, _, filename, _ = RPR.EnumProjects(i, "", 32768)
+            if not pid or not int(pid.split(")")[-1], 16):
+                raise RuntimeError("Project is no longer open")
+            if pid == self.id:
+                return filename or None
+            i += 1
 
     @property
     def cursor_position(self):
@@ -340,7 +349,7 @@ class Project(ReapyObject):
         with self.make_current_project():
             RPR.ClearAllRecArmed()
 
-    def end_undo_block(self, description=""):
+    def end_undo_block(self, description="", flags=-1):
         """
         End undo block.
 
@@ -348,8 +357,10 @@ class Project(ReapyObject):
         ----------
         description : str
             Undo block description.
+        flags : int
+            Undo state mask. The default (-1) includes track changes.
         """
-        RPR.Undo_EndBlock2(self.id, description, 0)
+        RPR.Undo_EndBlock2(self.id, description, flags)
 
     @reapy.inside_reaper()
     @property
@@ -687,11 +698,7 @@ class Project(ReapyObject):
 
         :type: list of reapy.Marker
         """
-        ids = [
-            RPR.EnumProjectMarkers2(self.id, i, 0, 0, 0, 0, 0)
-            for i in range(self.n_regions + self.n_markers)
-        ]
-        return [reapy.Marker(self, i[0]) for i in ids if not i[3]]
+        return entries(self, reapy.Marker)
 
     @property
     def master_track(self):
@@ -813,11 +820,16 @@ class Project(ReapyObject):
         Raises
         ------
         RuntimeError
-            If hasn't been closed by Project.close yet
+            If the saved file cannot be verified after close.
         """
         if self._filename is None:
-            raise RuntimeError("project hasn't been closed")
-        self.id = reapy.open_project(self._filename, in_new_tab).id
+            raise RuntimeError("No verified project file to reopen")
+        project = reapy.open_project(self._filename, in_new_tab)
+        actual = project.file_path
+        if not actual or not os.path.samefile(actual, self._filename):
+            raise RuntimeError("REAPER opened a different project")
+        self.id = project.id
+        self._filename = None
 
     def pause(self):
         """
@@ -828,7 +840,7 @@ class Project(ReapyObject):
     @property
     def path(self):
         """
-        Project path.
+        Recording directory. See file_path for the project file.
 
         :type: str
         """
@@ -908,11 +920,7 @@ class Project(ReapyObject):
 
         :type: list of reapy.Region
         """
-        ids = [
-            RPR.EnumProjectMarkers2(self.id, i, 0, 0, 0, 0, 0)
-            for i in range(self.n_regions + self.n_markers)
-        ]
-        return [reapy.Region(self, i[0]) for i in ids if i[3]]
+        return entries(self, reapy.Region)
 
     def save(self, force_save_as=False):
         """
@@ -1160,6 +1168,12 @@ class Project(ReapyObject):
         """
         _, bpm, bpi = RPR.GetProjectTimeSignature2(self.id, 0, 0)
         return bpm, bpi
+
+    def time_signature_at(self, seconds):
+        """Return (numerator, denominator, BPM) at a project time in seconds."""
+        return tuple(RPR.TimeMap_GetTimeSigAtTime(
+            self.id, seconds, 0, 0, 0.0
+        )[-3:])
 
     def time_to_beats(self, time):
         """

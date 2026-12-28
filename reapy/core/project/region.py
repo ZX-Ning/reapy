@@ -1,41 +1,21 @@
 import reapy
 from reapy import reascript_api as RPR
-from reapy.core import ReapyObject
+from ._entry import TimelineEntry
 
 
-class Region(ReapyObject):
+class Region(TimelineEntry):
+    """A project region identified by GUID, even after reordering."""
 
     _class_name = "Region"
+    _is_region = True
 
-    def __init__(
-        self, parent_project=None, index=None, parent_project_id=None
-    ):
-        if parent_project_id is None:
-            message = (
-                "One of `parent_project` or `parent_project_id` must be "
-                "specified."
-            )
-            assert parent_project is not None, message
-            parent_project_id = parent_project.id
-        self.project_id = parent_project_id
-        self.index = index
+    def _matrix_number(self):
+        number = self.index
+        if self._unique_guid(number) != self.guid:
+            raise LookupError("Region number changed")
+        return number
 
     @reapy.inside_reaper()
-    def _get_enum_index(self):
-        """
-        Return region index as needed by RPR.EnumProjectMarkers2.
-        """
-        return next(
-            i for i, r in enumerate(reapy.Project(self.project_id).regions)
-            if r.index == self.index
-        )
-
-    @property
-    def _kwargs(self):
-        return {
-            "index": self.index, "parent_project_id": self.project_id
-        }
-
     def add_rendered_track(self, track):
         """
         Add track to region render matrix for this region.
@@ -52,7 +32,7 @@ class Region(ReapyObject):
         Region.remove_rendered_track
         Region.remove_rendered_tracks
         """
-        RPR.SetRegionRenderMatrix(self.project_id, self.index, track.id, 1)
+        RPR.SetRegionRenderMatrix(self.project_id, self._matrix_number(), track.id, 1)
 
     @reapy.inside_reaper()
     def add_rendered_tracks(self, tracks):
@@ -80,9 +60,7 @@ class Region(ReapyObject):
         :type: float
             Region end in seconds.
         """
-        index = self._get_enum_index()
-        args = self.project_id, index, 0, 0, 0, 0, 0
-        return RPR.EnumProjectMarkers2(*args)[5]
+        return self._value("D_ENDPOS")
 
     @end.setter
     def end(self, end):
@@ -94,15 +72,9 @@ class Region(ReapyObject):
         end : float
             region end in seconds.
         """
-        args = self.project_id, self.index, True, self.start, end, ""
-        RPR.SetProjectMarker2(*args)
+        self._set_time("D_ENDPOS", end)
 
-    def delete(self):
-        """
-        Delete region.
-        """
-        RPR.DeleteProjectMarker(self.project_id, self.index, True)
-
+    @reapy.inside_reaper()
     def remove_rendered_track(self, track):
         """
         Remove track from region render matrix for this region.
@@ -119,7 +91,7 @@ class Region(ReapyObject):
         Region.remove_rendered_tracks
             Efficiently remove several tracks from render matrix.
         """
-        RPR.SetRegionRenderMatrix(self.project_id, self.index, track.id, -1)
+        RPR.SetRegionRenderMatrix(self.project_id, self._matrix_number(), track.id, -1)
 
     @reapy.inside_reaper()
     def remove_rendered_tracks(self, tracks):
@@ -146,11 +118,12 @@ class Region(ReapyObject):
 
         :type: list of Track
         """
+        number = self._matrix_number()
         i = 0
         tracks = []
         while i == 0 or tracks[-1]._is_defined:
             track_id = RPR.EnumRegionRenderMatrix(
-                self.project_id, self.index, i
+                self.project_id, number, i
             )
             tracks.append(reapy.Track(track_id))
             i += 1
@@ -164,8 +137,7 @@ class Region(ReapyObject):
 
         :type: float
         """
-        args = self.project_id, self._get_enum_index(), 0, 0, 0, 0, 0
-        return RPR.EnumProjectMarkers2(*args)[4]
+        return self._value("D_STARTPOS")
 
     @start.setter
     def start(self, start):
@@ -177,6 +149,4 @@ class Region(ReapyObject):
         start : float
             region start in seconds.
         """
-        RPR.SetProjectMarker2(
-            self.project_id, self.index, 1, start, self.end, ""
-        )
+        self._set_time("D_STARTPOS", start)

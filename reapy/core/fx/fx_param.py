@@ -1,3 +1,5 @@
+import math
+
 import reapy
 import reapy.reascript_api as RPR
 from reapy.core import ReapyObject, ReapyObjectList
@@ -118,9 +120,8 @@ class FXParam(float):
         """
         Normalized FX parameter.
 
-        Attribute can be set with a float, but be careful that since
-        floats are immutable, this parameter won't have to right value
-        anymore. See Examples below.
+        Assign a finite float in [0, 1]. A fixed range reads as zero.
+        Fetch a new parameter after writing to get the new value.
 
         :type: NormalizedFXParam
 
@@ -135,7 +136,7 @@ class FXParam(float):
         0.5
 
         If you set the parameter like below, the parameter moves in
-        REPAER, but the FXParam object you are using is not valid
+        REAPER, but the FXParam object you are using is not valid
         anymore.
 
         >>> param.normalized = 1
@@ -150,18 +151,21 @@ class FXParam(float):
         20.0, 1.0
         """
         min, max = self.range
-        value = (self - min)/(max - min)
+        value = 0.0 if min == max else (self - min) / (max - min)
         return NormalizedFXParam(
             value, self.parent_list, self.index, self.functions
         )
 
     @normalized.setter
     def normalized(self, value):
-        parent_fx = self.parent_list.parent_fx
-        parent = parent_fx.parent
-        self.functions["SetParamNormalized"](
-            parent.id, parent_fx.id, self.index, value
-        )
+        """Write a finite value in [0, 1]. Fetch a new parameter to read back."""
+        if not math.isfinite(value) or not 0 <= value <= 1:
+            raise ValueError("Expected a finite normalized value in [0, 1]")
+        params = self.parent_list
+        if not self.functions["SetParamNormalized"](
+            params.parent_id, params.fx_index, self.index, value
+        ):
+            raise RuntimeError("REAPER rejected the normalized FX parameter")
 
     @property
     def range(self):

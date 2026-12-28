@@ -7,9 +7,19 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Project.file_path reports the saved project file. Project.time_signature_at(seconds) returns the meter and BPM at a given time.
+- Markers and regions expose their GUID and name.
+
 - [`reapy.map`](https://python-reapy.readthedocs.io/en/latest/reapy.core.html#reapy.core.map) for efficient mapping of `reapy` functions to large iterables of arguments.
 
 ### Fixed
+
+- Markers and regions use REAPER's GUID-based RegionOrMarker APIs for edits, deletion and render matrix targeting. These operations require a host providing those APIs.
+- Project.close and open verify the saved file independently of the recording directory. Save dirty projects explicitly before closing to enable automatic reopening.
+- Track.GUID returns persistent text, including for the master.
+- Project.end_undo_block defaults to flags=-1 so track gain changes are undoable.
+- Normalized parameter writes use the correct track or take FX slot. Fixed ranges read as zero.
+- Track and take envelope iteration stops at the end and supports negative indexing.
 
 - Native ReaScript functions `RPR_MIDI_GetAllEvts`, `RPR_MIDI_GetTextSysexEvt`, `RPR_MIDI_SetAllEvts`, `RPR_MIDI_SetCC`, `RPR_MIDI_SetEvt`, `RPR_MIDI_SetNote` and `RPR_MIDI_SetTextSysexEvt` used to raise errors because they tried to encode MIDI messages as UTF-8. Their counterparts in `reapy.reascript_api` are patched and work as described in the official ReaScript documentation.
 

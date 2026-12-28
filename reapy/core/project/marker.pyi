@@ -6,33 +6,26 @@ import typing as ty
 
 class Marker(ReapyObject):
 
-    _class_name = "Marker"
     project: reapy.Project
-    project_id: int
-    index: int
+    project_id: str
+
+    @property
+    def guid(self) -> str: ...
 
     def __init__(self,
                  parent_project: ty.Optional[reapy.Project] = None,
                  index: ty.Optional[int] = None,
-                 parent_project_id: ty.Optional[int] = None):
-        ...
-
-    @reapy.inside_reaper()
-    def _get_enum_index(self) -> int:
-        """
-        Return marker index as needed by RPR.EnumProjectMarkers2.
-        """
+                 parent_project_id: ty.Optional[str] = None,
+                 guid: ty.Optional[str] = None) -> None:
         ...
 
     @property
-    def _kwargs(self) -> ty.Dict[str, int]:
-        ...
+    def index(self) -> int: ...
 
-    def delete(self) -> None:
-        """
-        Delete marker.
-        """
-        ...
+    @property
+    def name(self) -> str: ...
+
+    def delete(self) -> None: ...
 
     @property
     def position(self) -> float:

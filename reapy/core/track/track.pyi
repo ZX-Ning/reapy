@@ -275,8 +275,7 @@ class Track(ReapyObject):
         """
         Track's GUID.
 
-        16-byte GUID, can query or update.
-        If using a _String() function, GUID is a string {xyz-...}.
+        Persistent GUID string in braces.
 
         :type: str
         """

@@ -427,15 +427,24 @@ def open_project(filepath, in_new_tab=False, make_current_project=True):
     project : Project
         Opened project.
     """
-    if not make_current_project:
-        current_project = reapy.Project()
+    filepath = os.path.abspath(filepath)
+    if not os.path.isfile(filepath):
+        raise FileNotFoundError(filepath)
+    previous = reapy.Project()
     if in_new_tab:
-        add_project_tab(make_current_project=True)
-    RPR.Main_openProject(filepath)
-    project = reapy.Project()
-    if not make_current_project:
-        current_project.make_current_project()
-    return project
+        tab = add_project_tab(make_current_project=True)
+        if tab.id == previous.id:
+            raise RuntimeError("Could not create a project tab")
+    try:
+        RPR.Main_openProject(filepath)
+        project = reapy.Project()
+        actual = project.file_path
+        if not actual or not os.path.samefile(actual, filepath):
+            raise RuntimeError("REAPER did not open " + filepath)
+        return project
+    finally:
+        if in_new_tab and not make_current_project and previous.has_valid_id:
+            previous.make_current_project()
 
 
 def perform_action(action_id):

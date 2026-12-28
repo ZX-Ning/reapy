@@ -161,7 +161,9 @@ class EnvelopeList(ReapyObject):
     Container class for the list of envelopes on a Take or Track.
 
     Envelopes can be accessed from the EnvelopeList either by index,
-    name or chunk_name (e.g. "<VOLENV").
+    name or Track chunk name (e.g. "<VOLENV"). Negative indices count
+    from the end. Invalid indices raise IndexError and missing names
+    raise KeyError.
 
     Examples
     --------
@@ -192,6 +194,8 @@ class EnvelopeList(ReapyObject):
 
     def __getitem__(self, key: ty.Union[str, int]) -> Envelope:
         ...
+
+    def __iter__(self) -> ty.Iterator[Envelope]: ...
 
     def __len__(self) -> int:
         ...

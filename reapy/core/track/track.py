@@ -305,12 +305,11 @@ class Track(ReapyObject):
         """
         Track's GUID.
 
-        16-byte GUID, can query or update.
-        If using a _String() function, GUID is a string {xyz-...}.
+        Persistent GUID string in braces.
 
         :type: str
         """
-        return RPR.GetTrackGUID(self.id)
+        return self.get_info_string("GUID")
 
     @GUID.setter
     def GUID(self, guid_string):

@@ -11,7 +11,7 @@ import typing_extensions as te
 class Project(ReapyObject):
     """REAPER project."""
     id: str
-    _filename: str
+    _filename: ty.Optional[str]
 
     def __init__(self,
                  id: ty.Optional[ty.Union[int, str]] = None,
@@ -70,7 +70,7 @@ class Project(ReapyObject):
                    name: str = "",
                    color: ty.Union[ty.Tuple[int], int] = 0) -> reapy.Marker:
         """
-        Create new marker and return its index.
+        Create a marker and return the GUID-bound object.
 
         Parameters
         ----------
@@ -86,12 +86,6 @@ class Project(ReapyObject):
         -------
         marker : reapy.Marker
             New marker.
-
-        Notes
-        -----
-        If a marker with the same position and name already exists, no
-        new marker will be created, and the existing marker index will
-        be returned.
         """
         ...
 
@@ -101,7 +95,7 @@ class Project(ReapyObject):
                    name: str = "",
                    color: ty.Union[ty.Tuple[int], int] = 0) -> reapy.Region:
         """
-        Create new region and return its index.
+        Create a region and return the GUID-bound object.
 
         Parameters
         ----------
@@ -255,8 +249,11 @@ class Project(ReapyObject):
         ...
 
     def close(self) -> None:
-        """Colse project and its correspondig tab."""
+        """Close this tab. Only clean, saved projects can be reopened."""
         ...
+
+    @property
+    def file_path(self) -> ty.Optional[str]: ...
 
     @property
     def cursor_position(self) -> float:
@@ -285,7 +282,7 @@ class Project(ReapyObject):
         """
         ...
 
-    def end_undo_block(self, description: str = "") -> None:
+    def end_undo_block(self, description: str = "", flags: int = -1) -> None:
         """
         End undo block.
 
@@ -293,6 +290,8 @@ class Project(ReapyObject):
         ----------
         description : str
             Undo block description.
+        flags : int
+            Undo state mask. The default (-1) includes track changes.
         """
         ...
 
@@ -654,7 +653,7 @@ class Project(ReapyObject):
         Raises
         ------
         RuntimeError
-            If hasn't been closed by Project.close yet
+            If the saved file cannot be verified after close.
         """
         ...
 
@@ -667,7 +666,7 @@ class Project(ReapyObject):
     @property
     def path(self) -> str:
         """
-        Project path.
+        Recording directory. See file_path for the project file.
 
         :type: str
         """
@@ -969,6 +968,8 @@ class Project(ReapyObject):
             Project BPI (numerator of time signature)
         """
         ...
+
+    def time_signature_at(self, seconds: float) -> ty.Tuple[int, int, float]: ...
 
     def time_to_beats(self, time: float) -> float:
         """

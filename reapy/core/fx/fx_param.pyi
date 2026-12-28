@@ -90,9 +90,8 @@ class FXParam(float):
         """
         Normalized FX parameter.
 
-        Attribute can be set with a float, but be careful that since
-        floats are immutable, this parameter won't have to right value
-        anymore. See Examples below.
+        Assign a finite float in [0, 1]. A fixed range reads as zero.
+        Fetch a new parameter after writing to get the new value.
 
         :type: NormalizedFXParam
 
@@ -107,7 +106,7 @@ class FXParam(float):
         0.5
 
         If you set the parameter like below, the parameter moves in
-        REPAER, but the FXParam object you are using is not valid
+        REAPER, but the FXParam object you are using is not valid
         anymore.
 
         >>> param.normalized = 1

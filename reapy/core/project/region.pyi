@@ -6,25 +6,24 @@ import typing as ty
 
 class Region(ReapyObject):
 
-    _class_name = "Region"
-    project_id: int
-    index: int
+    project: reapy.Project
+    project_id: str
+
+    @property
+    def guid(self) -> str: ...
 
     def __init__(self,
                  parent_project: ty.Optional[reapy.Project] = None,
                  index: ty.Optional[int] = None,
-                 parent_project_id: ty.Optional[int] = None) -> None:
-        ...
-
-    def _get_enum_index(self) -> int:
-        """
-        Return region index as needed by RPR.EnumProjectMarkers2.
-        """
+                 parent_project_id: ty.Optional[str] = None,
+                 guid: ty.Optional[str] = None) -> None:
         ...
 
     @property
-    def _kwargs(self) -> ty.Dict[str, int]:
-        ...
+    def index(self) -> int: ...
+
+    @property
+    def name(self) -> str: ...
 
     def add_rendered_track(self, track: reapy.Track) -> None:
         """
