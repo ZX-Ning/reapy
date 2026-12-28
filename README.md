@@ -1,8 +1,15 @@
 # reapy
 
-**ZX-Ning fork** · [Windows, macOS and Linux local setup and Markdown documentation](tools/README.md). The RPC server in this fork binds only to IPv4 loopback. Use the local setup tool instead of the upstream configuration command below for this workflow.
+This fork of `reapy` is maintained for [reaAgent](https://github.com/ZX-Ning/reaAgent), which lets AI agents control REAPER through Python scripts.
 
-`reapy` is a nice pythonic wrapper around the quite unpythonic [ReaScript Python API](https://www.reaper.fm/sdk/reascript/reascripthelp.html#p "ReaScript Python API documentation") for [REAPER](https://www.reaper.fm/ "REAPER").
+## Changes from [upstream master](https://github.com/RomeoDespres/reapy/tree/master)
+
+- Reversible setup for Windows, macOS and Linux. The RPC server listens only on `127.0.0.1`.
+- Editable installation without importing `reapy` during the build, plus a Markdown API reference generator that reads Python signatures and docstrings.
+- GUID-based marker and region tracking, persistent track GUIDs, and verified project paths when reopening tabs.
+- Fixes for undo blocks, normalized FX parameter writes and envelope iteration, plus `Project.time_signature_at(seconds)` for meter and tempo changes.
+
+**[Set up this fork and generate the API reference](tools/README.md)**. The installation instructions below apply to upstream `reapy`.
 
 ## Contents
 
